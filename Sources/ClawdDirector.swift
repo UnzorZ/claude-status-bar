@@ -15,6 +15,7 @@ struct ClawdAnim: Decodable {
     let run: [Int]
     let out: [Int]
     let exits: [Int]
+    let hold: Int?    // position in `run` of the frame to hold when Clawd sleeps on this animation
     let need: [Int]   // per frame: height of the drawing above the feet, in source pixels
 }
 
@@ -37,6 +38,7 @@ final class ClawdDirector {
         ("waiting", "Tool running for a long time"),
         ("done", "Turn complete"),
         ("permission", "Awaiting permission"),
+        ("idle", "Idle for a long time (asleep)"),
     ]
     static let unused = "none"
 
@@ -53,7 +55,8 @@ final class ClawdDirector {
         "Swaying": "other", "Excited": "other",
         "Turning": "thinking", "Meditating": "thinking",
         "Dizzy": "stuck",
-        "Snooze": "waiting", "sleep": "waiting", "melt": "waiting",
+        "Snooze": "waiting", "melt": "waiting",
+        "sleep": "idle",
         "Confetti": "done", "DancingHappy": "done", "JumpingHappy": "done", "dance": "done", "BreakDancing": "done",
         "Waving": "permission",
     ]
@@ -84,6 +87,7 @@ final class ClawdDirector {
     let fps: Double = 12
     let thinkingGrace: Double = 2.5  // a tool animation continues this long into the thinking that follows it
     let celebrateTicks = 24          // minimum frames of `run` for the celebration at the end of a turn
+    let sleepAfter: Double = 180     // seconds of rest before Clawd falls asleep
 
     private let root: URL
     private var anims: [String: ClawdAnim] = [:]
@@ -97,6 +101,8 @@ final class ClawdDirector {
     private var ticksInRun = 0
     private var worked = false      // true after real work, until the celebration for it starts
     private var thinkingSince: Double?
+    private var restSince: Double?  // when Clawd started to stand still
+    private var asleep = false      // the "idle" animation played its `in` and holds one sleeping frame
     private var lastPick: [String: String] = [:]
     private var sources: [String: NSImage] = [:]
     private var cache: [String: NSImage] = [:]
@@ -129,8 +135,10 @@ final class ClawdDirector {
 
     // The animations of an activity. An activity with none uses those of "Other tools", and if
     // that is empty too, the walk cycle, so Clawd always has something to play.
+    func ownOptions(for act: String) -> [String] { order.filter { assignment[$0] == act } }
+
     func options(for act: String) -> [String] {
-        let own = order.filter { assignment[$0] == act }
+        let own = ownOptions(for: act)
         if !own.isEmpty { return own }
         let other = order.filter { assignment[$0] == "other" }
         return other.isEmpty ? order.filter { $0 == "CrabWalking" } : other
@@ -139,15 +147,17 @@ final class ClawdDirector {
     // For the tests and for debugging: what is playing now, as "activity/animation/phase".
     var playing: String {
         guard let a = current else { return "rest" }
-        return "\(activity)/\(a.id)/\(phase)"
+        return "\(activity)/\(a.id)/\(asleep ? "asleep" : "\(phase)")"
     }
 
     var isAvailable: Bool { anims["CrabWalking"] != nil }
-    // True when Clawd stands still and nothing is waiting to play: the animation timer can stop.
-    var isIdle: Bool { current == nil && desired == "rest" }
+    // True when Clawd does not move (it stands, or it sleeps) and nothing is waiting to play:
+    // the animation timer can stop.
+    var isIdle: Bool { (current == nil || asleep) && desired == "rest" }
 
     func reset() {
         current = nil; activity = "rest"; desired = "rest"; worked = false; thinkingSince = nil
+        restSince = nil; asleep = false
     }
 
     // target: the key of an activity, or "rest". "done" celebrates once, and only after work.
@@ -168,12 +178,24 @@ final class ClawdDirector {
         desired = t
         // A permission request must show immediately: cut to it, do not wait for an `out`.
         if t == "permission", activity != "permission" { start("permission") }
+        // After a long rest, Clawd falls asleep: the "idle" animation plays its `in` one time and
+        // then holds a sleeping frame. A sleep loop would redraw the menu bar all the time.
+        if current == nil, desired == "rest" {
+            if restSince == nil { restSince = now }
+            if now - (restSince ?? now) >= sleepAfter, !ownOptions(for: "idle").isEmpty { start("idle") }
+        } else {
+            restSince = nil
+        }
     }
 
     func step() {
         guard let a = current else {
             if desired != "rest" { start(desired) }
             return
+        }
+        if asleep {
+            if desired == "rest" { return }
+            asleep = false   // wake up: the sleeping frame is an exit point, so `out` plays next
         }
         let changed = desired != activity
         let wantsOut = activity == "done" ? (changed && desired != "rest") || ticksInRun >= celebrateTicks : changed
@@ -203,7 +225,13 @@ final class ClawdDirector {
         while let a = current, pos >= frames(a, phase).count {
             pos = 0
             switch phase {
-            case .enter: phase = .run
+            case .enter:
+                phase = .run
+                if activity == "idle" {
+                    pos = sleepingPosition(a)
+                    asleep = true
+                    return
+                }
             case .run: return
             case .exit:
                 if desired == "rest" || desired == "done" && !worked {
@@ -218,6 +246,12 @@ final class ClawdDirector {
         }
     }
 
+    // The frame to hold while asleep. It is an exit point of `run`, so that `out` can follow it.
+    private func sleepingPosition(_ a: ClawdAnim) -> Int {
+        if let hold = a.hold, a.exits.contains(hold) { return hold }
+        return a.exits.last ?? 0
+    }
+
     private func start(_ act: String) {
         let options = options(for: act)
         guard !options.isEmpty else { current = nil; activity = "rest"; return }
@@ -229,6 +263,8 @@ final class ClawdDirector {
         phase = .enter
         pos = 0
         ticksInRun = 0
+        asleep = false
+        restSince = nil
         if act == "done" { worked = false }
         settle()
     }

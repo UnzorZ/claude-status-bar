@@ -67,6 +67,30 @@ check("done without work does not celebrate", [(1, "done")], expect: ["rest"], p
 check("celebration plays once", [(3, "thinking"), (20, "done")], expect: ["thinking", "done", "rest"])
 check("long tool goes to waiting", [(3, "command"), (6, "waiting"), (3, "thinking"), (0.5, "rest")],
       expect: ["command", "waiting", "thinking", "rest"])
+check("after a long rest Clawd sleeps on one frame, and wakes up for new work",
+      [(3, "thinking"), (200, "done"), (4, "thinking"), (0.5, "rest")],
+      expect: ["thinking", "done", "rest", "idle", "thinking", "rest"])
+
+// While asleep the director is idle (the timer stops) and holds one frame.
+do {
+    let d = ClawdDirector(root: root)
+    var now = 0.0
+    func run(_ seconds: Double, _ target: String) {
+        var t = 0.0
+        while t < seconds { d.setTarget(target, now: now); d.step(); t += 0.4; now += 0.4 }
+    }
+    run(d.sleepAfter + 10, "rest")
+    let held = d.playing
+    run(5, "rest")
+    let ok = held.hasSuffix("/asleep") && d.playing == held && d.isIdle
+    d.assign("sleep", to: ClawdDirector.unused)
+    d.reset()
+    run(d.sleepAfter + 10, "rest")
+    let stays = d.playing == "rest"
+    print(ok && stays ? "ok  " : "FAIL", "asleep is one held frame and the director is idle; no idle animation means no sleep", held, d.playing)
+    if !(ok && stays) { failures += 1 }
+    d.resetAssignments()
+}
 
 // Every animation of every activity must exist in the bundle.
 let probe = ClawdDirector(root: root)

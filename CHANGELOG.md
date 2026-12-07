@@ -3,6 +3,11 @@
 All notable changes to Claude Status Bar are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Clawd sleeps after a long rest.** After 3 minutes with no activity, Clawd plays the start of the Sleeping animation and stays on one sleeping pose. The app does not animate while Clawd sleeps. New activity wakes Clawd up. The new activity "Idle for a long time (asleep)" in the Clawd Animations panel selects the animation.
+
 ## [0.4.5.1] - 2026-12-07
 
 First release of the fork [UnzorZ/claude-status-bar](https://github.com/UnzorZ/claude-status-bar). It is based on version 0.4.5 of the original project. The fourth number is the release number of the fork.

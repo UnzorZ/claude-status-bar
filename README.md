@@ -28,12 +28,14 @@ The **Clawd™** animation style of the original app shows one walk cycle. In th
   | Other tools | All other tools, MCP tools included | Swaying, Excited |
   | Thinking | No tool in use | Turning, Meditating |
   | Thinking for a long time | More than 30 seconds | Dizzy |
-  | Tool running for a long time | More than 45 seconds | Snooze, Sleeping, Melting |
+  | Tool running for a long time | More than 45 seconds | Snooze, Melting |
   | Turn complete | | Confetti, DancingHappy, JumpingHappy, Dancing, BreakDancing |
   | Awaiting permission | | Waving, with the yellow dot |
+  | Idle for a long time | No activity for 3 minutes | Sleeping |
 
 - **Three phases for each animation.** `in` plays one time when an activity starts. `running` plays in a loop while the activity continues. `out` plays one time before the activity changes. Each animation starts and ends on the same standing pose, thus one animation can follow a different one without a jump.
 - **A celebration at the end of a turn.** Clawd plays one celebration animation, then stands still.
+- **Sleep after a long rest.** After 3 minutes with no activity, Clawd falls asleep and stays on one sleeping pose. The app does not animate while Clawd sleeps. New activity wakes Clawd up.
 - **A settings panel.** Select **Animation > Clawd Animations…** in the menu to change the activity of each animation. You can also set an animation to **Not used**.
 - **The full height of the menu bar.** A tall animation uses the full height of the menu bar. If it is taller than the menu bar, the app draws it smaller.
 - **New defaults.** The default style is Clawd™ and the default color is Orange.
