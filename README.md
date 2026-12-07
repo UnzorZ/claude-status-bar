@@ -6,6 +6,56 @@ Built so you can tab away during a long "thinking" stretch and still see, at a g
 
 <img width="480" height="383" alt="Screen Recording 2026-07-10 at 12 32 23 AM" src="https://github.com/user-attachments/assets/f5d77b7c-f41d-4276-b28f-e1cf655fd323" />
 
+> [!NOTE]
+> This repository is a fork of **[m1ckc3s/claude-status-bar](https://github.com/m1ckc3s/claude-status-bar)**, the original Claude Status Bar by [@mickces](https://x.com/mickces). All the credit for the app goes to the original project. If you want the official app, install it from there. This fork only adds more Clawd animations.
+
+## Changes in this fork
+
+The **Clawd™** animation style of the original app shows one walk cycle. In this fork, Clawd plays a different animation for each activity of Claude Code.
+
+- **25 animations.** 19 are Clawd animations by Anthropic and 6 are new drawings in the same style.
+- **One animation for each activity.** The app reads the name of the tool that Claude Code uses and selects an animation for it:
+
+  | Activity | Tools | Animations |
+  |---|---|---|
+  | Editing files | Edit, Write, MultiEdit, NotebookEdit | Laptop |
+  | Running commands | Bash | Desktop |
+  | Reading files | Read | Peeking, LookingAround |
+  | Searching | Grep, Glob | CrabWalking, Walking |
+  | Web | WebFetch, WebSearch | Running, Lap |
+  | Subagents | Task | Spinning, Hula |
+  | Planning | TodoWrite, plan mode | Stretching |
+  | Other tools | All other tools, MCP tools included | Swaying, Excited |
+  | Thinking | No tool in use | Turning, Meditating |
+  | Thinking for a long time | More than 30 seconds | Dizzy |
+  | Tool running for a long time | More than 45 seconds | Snooze, Sleeping, Melting |
+  | Turn complete | | Confetti, DancingHappy, JumpingHappy, Dancing, BreakDancing |
+  | Awaiting permission | | Waving, with the yellow dot |
+
+- **Three phases for each animation.** `in` plays one time when an activity starts. `running` plays in a loop while the activity continues. `out` plays one time before the activity changes. Each animation starts and ends on the same standing pose, thus one animation can follow a different one without a jump.
+- **A celebration at the end of a turn.** Clawd plays one celebration animation, then stands still.
+- **A settings panel.** Select **Animation > Clawd Animations…** in the menu to change the activity of each animation. You can also set an animation to **Not used**.
+- **The full height of the menu bar.** A tall animation uses the full height of the menu bar. If it is taller than the menu bar, the app draws it smaller.
+- **New defaults.** The default style is Clawd™ and the default color is Orange.
+
+The other animation styles (Spark, Unicode, Orbit) do not change.
+
+### Build this fork
+
+Homebrew and the DMG install the original app, not this fork. To use the fork, build it from the source code:
+
+```bash
+NATIVE_ONLY=1 ./build.sh    # builds build/Claude Status Bar.app for the architecture of this Mac
+./tests/director.sh         # tests the animation state machine
+```
+
+Then quit Claude Status Bar, move `build/Claude Status Bar.app` to `/Applications` and open it.
+
+### Anthropic artwork in this repository
+
+> [!IMPORTANT]
+> The folder `assets/clawd/frames` contains Clawd animations that are the property of **Anthropic**. They come from the Claude desktop app. They are not covered by the MIT license of this repository, and this repository does not give you rights to them. The animations `sleep`, `dance`, `peek`, `spin`, `melt` and `lap` are new drawings for this fork, but they show the same Anthropic character. If Anthropic wants this artwork removed, open an issue and it will be removed.
+
 ## Install
 
 ### Homebrew (recommended)
@@ -100,7 +150,7 @@ I built this for myself, then open-sourced it because other people might find it
 
 ## Trademark / Not Affiliated
 
-This is an unofficial, open-source side project. **It is not affiliated with, endorsed by, or sponsored by Anthropic.** "Claude" and the Claude spark logo are trademarks of Anthropic, used here nominatively. This project is MIT licensed, but that covers the source code only and conveys no rights to Anthropic's trademarks or brand.
+This is an unofficial, open-source side project. **It is not affiliated with, endorsed by, or sponsored by Anthropic.** "Claude" and the Claude spark logo are trademarks of Anthropic, used here nominatively. The Clawd character and its animations are also the property of Anthropic (see [Anthropic artwork in this repository](#anthropic-artwork-in-this-repository)). This project is MIT licensed, but that covers the source code only and conveys no rights to Anthropic's trademarks or brand.
 
 If I'm violating or impeding your trademark, Contact me on X ([@mickces](https://x.com/mickces))
 This is a free side project; I'm not monetizing it.
