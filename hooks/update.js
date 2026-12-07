@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Maps a Claude Code hook event to this session's file: ~/.claude/statusbar/state.d/<session_id>.json
-// Usage: node update.js <prompt|pre|post|notify|permreq|stop>
+// Usage: node update.js <prompt|pre|post|notify|permreq|stop|interrupt> [agent]
+// agent: "codex" when Codex runs the hook (its hooks have the same events and fields as Claude Code's).
 
 const fs = require("fs");
 const os = require("os");
@@ -13,12 +14,33 @@ const stateDir = path.join(dir, "state.d");
 // lifecycle.js removes it on the next SessionStart (a new session = fresh consent).
 const quitMarker = path.join(dir, "quit-intent");
 const event = process.argv[2] || "";
+const agent = process.argv[3] || "";
 
 const TOOL_LABELS = {
   Bash: "Running command", Edit: "Editing", Write: "Writing", MultiEdit: "Editing",
   NotebookEdit: "Editing", Read: "Reading", Grep: "Searching", Glob: "Searching",
   WebFetch: "Browsing web", WebSearch: "Searching web", Task: "Delegating",
   TodoWrite: "Planning",
+  // Codex
+  apply_patch: "Editing", update_plan: "Planning", spawn_agent: "Delegating", view_image: "Reading",
+};
+
+// The pid of the agent process that owns this session; the app uses it for liveness.
+// Claude Code spawns hooks directly, so that is process.ppid. Codex can run them through a shell,
+// so for Codex walk up the parents until a "codex" process (and reuse the pid found before).
+const sessionPid = (prev) => {
+  if (agent !== "codex") return process.ppid;
+  if (prev.pid) { try { process.kill(prev.pid, 0); return prev.pid; } catch {} }
+  let pid = process.ppid;
+  for (let i = 0; i < 5 && pid > 1; i++) {
+    let out = "";
+    try { out = cp.execFileSync("ps", ["-o", "ppid=,comm=", "-p", String(pid)], { encoding: "utf8" }); } catch { break; }
+    const m = out.trim().match(/^(\d+)\s+(.*)$/);
+    if (!m) break;
+    if (/codex/i.test(path.basename(m[2]))) return pid;
+    pid = Number(m[1]);
+  }
+  return process.ppid;
 };
 
 const safeId = (s) => String(s || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 64) || "unknown";
@@ -82,13 +104,16 @@ process.stdin.on("end", () => {
       state = "permission"; label = "Awaiting permission"; startedAt = 0; break;
     case "stop":
       state = "done"; label = "Done"; startedAt = 0; break;
+    case "interrupt":
+      // Codex only. Claude Code has no interrupt hook; the app reads its transcript instead.
+      state = "idle"; label = ""; startedAt = 0; break;
     default:
       return;
   }
 
   // CLAUDE_CODE_ENTRYPOINT tags the surface running this session ("cli", "claude-desktop", …);
   // carried over from prev for the odd event where the env var isn't set.
-  const entrypoint = process.env.CLAUDE_CODE_ENTRYPOINT || prev.entrypoint || "";
+  const entrypoint = process.env.CLAUDE_CODE_ENTRYPOINT || agent || prev.entrypoint || "";
   // TERM_PROGRAM identifies the terminal app for a CLI session (Apple_Terminal, iTerm.app,
   // vscode, WezTerm, …); the app uses it to bring that terminal to the front on a row click.
   const termProgram = process.env.TERM_PROGRAM || prev.term_program || "";
@@ -96,7 +121,7 @@ process.stdin.on("end", () => {
   // stable for the session's life, on both CLI and desktop). The app uses kill(pid,0) for liveness.
   // started:true — any update.js event (prompt/tool/permission/stop) is real activity, so the session
   // graduates from "merely opened" to visible in the dropdown. Clicking a conversation never fires here.
-  const out = { state, label, tool: p.tool_name || "", project, cwd, sessionId: p.session_id || "", transcript: p.transcript_path || prev.transcript || "", entrypoint, term_program: termProgram, pid: process.ppid, started: true, startedAt, ts };
+  const out = { state, label, tool: p.tool_name || "", project, cwd, sessionId: p.session_id || "", transcript: p.transcript_path || prev.transcript || "", entrypoint, term_program: termProgram, pid: sessionPid(prev), started: true, startedAt, ts };
   try {
     fs.mkdirSync(stateDir, { recursive: true });
     const tmp = statePath + "." + process.pid + ".tmp";

@@ -928,9 +928,11 @@ final class StatusController: NSObject, NSMenuDelegate {
     // CLAUDE_CODE_ENTRYPOINT -> a short all-caps badge tag.
     // Every surface collapses to a 3-letter pill: the desktop app is APP, everything else (cli,
     // vscode, cursor, windsurf, …) is a terminal/editor context, so CLI. Keeps pills uniform.
+    // A Codex session has no CLAUDE_CODE_ENTRYPOINT; its hooks pass "codex", shown as CDX.
     func surfaceTag(_ entrypoint: String) -> String {
         switch entrypoint {
         case "claude-desktop": return "APP"
+        case "codex":          return "CDX"
         case "":               return ""
         default:               return "CLI"
         }

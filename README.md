@@ -18,13 +18,13 @@ The **Clawd™** animation style of the original app shows one walk cycle. In th
 
   | Activity | Tools | Animations |
   |---|---|---|
-  | Editing files | Edit, Write, MultiEdit, NotebookEdit | Laptop |
+  | Editing files | Edit, Write, MultiEdit, NotebookEdit, apply_patch (Codex) | Laptop |
   | Running commands | Bash | Desktop |
   | Reading files | Read | Peeking, LookingAround |
   | Searching | Grep, Glob | CrabWalking, Walking |
   | Web | WebFetch, WebSearch | Running, Lap |
-  | Subagents | Task | Spinning, Hula |
-  | Planning | TodoWrite, plan mode | Stretching |
+  | Subagents | Task, spawn_agent (Codex) | Spinning, Hula |
+  | Planning | TodoWrite, plan mode, update_plan (Codex) | Stretching |
   | Other tools | All other tools, MCP tools included | Swaying, Excited |
   | Thinking | No tool in use | Turning, Meditating |
   | Thinking for a long time | More than 30 seconds | Dizzy |
@@ -37,6 +37,7 @@ The **Clawd™** animation style of the original app shows one walk cycle. In th
 - **A settings panel.** Select **Animation > Clawd Animations…** in the menu to change the activity of each animation. You can also set an animation to **Not used**.
 - **The full height of the menu bar.** A tall animation uses the full height of the menu bar. If it is taller than the menu bar, the app draws it smaller.
 - **New defaults.** The default style is Clawd™ and the default color is Orange.
+- **Codex support.** The app also shows Codex sessions. Codex hooks have the same events and fields as Claude Code hooks. If the folder `~/.codex` exists, the app adds its hooks to `~/.codex/hooks.json` on the first launch. Codex runs new hooks only after you trust them: type `/hooks` in Codex one time and trust the status bar hooks. A Codex session shows the tag **CDX** in the menu.
 
 The other animation styles (Spark, Unicode, Orbit) do not change.
 
@@ -47,6 +48,7 @@ Homebrew and the DMG install the original app, not this fork. To use the fork, b
 ```bash
 NATIVE_ONLY=1 ./build.sh    # builds build/Claude Status Bar.app for the architecture of this Mac
 ./tests/director.sh         # tests the animation state machine
+node --test tests/*.test.js # tests the hook installer and the Codex hooks
 ```
 
 Then quit Claude Status Bar, move `build/Claude Status Bar.app` to `/Applications` and open it.

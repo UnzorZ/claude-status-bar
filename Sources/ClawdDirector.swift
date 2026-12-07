@@ -64,17 +64,18 @@ final class ClawdDirector {
         "sleep": "Sleeping", "dance": "Dancing", "peek": "Peeking", "spin": "Spinning", "melt": "Melting", "lap": "Lap",
     ]
 
-    // Tool name -> activity. Covers the tool names of Claude Code and of Devin (which also runs
-    // these hooks); anything else, MCP tools included, is "other".
+    // Tool name -> activity. Covers the tool names of Claude Code, of Codex and of Devin (which
+    // also runs these hooks); anything else, MCP tools included, is "other".
     static func activity(forTool tool: String) -> String {
         switch tool.lowercased() {
-        case "edit", "write", "multiedit", "notebookedit", "notebook_edit": return "edit"
-        case "bash", "bashoutput", "killshell", "exec", "get_output", "write_to_process", "kill_shell": return "command"
-        case "read", "notebookread", "notebook_read", "read_page_content": return "read"
+        case "edit", "write", "multiedit", "notebookedit", "notebook_edit", "apply_patch": return "edit"
+        case "bash", "bashoutput", "killshell", "exec", "get_output", "write_to_process", "kill_shell",
+             "exec_command", "write_stdin", "shell", "local_shell": return "command"
+        case "read", "notebookread", "notebook_read", "read_page_content", "view_image": return "read"
         case "grep", "glob", "ls", "toolsearch", "find_file_by_name": return "search"
         case "webfetch", "websearch", "web_search": return "web"
-        case "task", "agent", "run_subagent", "read_subagent": return "agent"
-        case "todowrite", "todo_write", "enterplanmode", "exitplanmode": return "plan"
+        case "task", "agent", "run_subagent", "read_subagent", "spawn_agent": return "agent"
+        case "todowrite", "todo_write", "enterplanmode", "exitplanmode", "update_plan": return "plan"
         default: return "other"
         }
     }

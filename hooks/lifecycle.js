@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// SessionStart/SessionEnd hooks. Usage: node lifecycle.js <start|end>  (hook JSON, incl. session_id, on stdin)
+// SessionStart/SessionEnd hooks. Usage: node lifecycle.js <start|end> [agent]  (hook JSON, incl. session_id, on stdin)
+// agent: "codex" when Codex runs the hook.
 
 const fs = require("fs");
 const os = require("os");
@@ -11,6 +12,22 @@ const EXEC = "ClaudeStatusBar";
 const dir = path.join(os.homedir(), ".claude", "statusbar");
 const stateDir = path.join(dir, "state.d");
 const event = process.argv[2];
+const agent = process.argv[3] || "";
+
+// Same rule as update.js: Codex can run hooks through a shell, so find its own process.
+const sessionPid = () => {
+  if (agent !== "codex") return process.ppid;
+  let pid = process.ppid;
+  for (let i = 0; i < 5 && pid > 1; i++) {
+    let out = "";
+    try { out = cp.execFileSync("ps", ["-o", "ppid=,comm=", "-p", String(pid)], { encoding: "utf8" }); } catch { break; }
+    const m = out.trim().match(/^(\d+)\s+(.*)$/);
+    if (!m) break;
+    if (/codex/i.test(path.basename(m[2]))) return pid;
+    pid = Number(m[1]);
+  }
+  return process.ppid;
+};
 
 fs.mkdirSync(stateDir, { recursive: true });
 
@@ -47,7 +64,7 @@ function run() {
     try {
       // started:false — a merely-opened conversation seeds this for launch + liveness but stays out of
       // the dropdown until it has real activity (update.js flips started:true on a prompt/tool).
-      writeAtomic(statePath, { state: "idle", label: "", tool: "", project: cwd ? path.basename(cwd) : "", cwd, sessionId: id, transcript: "", entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT || "", term_program: process.env.TERM_PROGRAM || "", pid: process.ppid, started: false, startedAt: 0, ts: Math.floor(Date.now() / 1000) });
+      writeAtomic(statePath, { state: "idle", label: "", tool: "", project: cwd ? path.basename(cwd) : "", cwd, sessionId: id, transcript: "", entrypoint: process.env.CLAUDE_CODE_ENTRYPOINT || agent, term_program: process.env.TERM_PROGRAM || "", pid: sessionPid(), started: false, startedAt: 0, ts: Math.floor(Date.now() / 1000) });
     } catch {}
     cp.spawn("open", ["-g", "-b", BUNDLE_ID], { stdio: "ignore", detached: true }).unref();
   } else if (event === "end") {

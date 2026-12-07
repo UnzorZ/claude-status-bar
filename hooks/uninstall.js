@@ -21,14 +21,23 @@ try { cp.execSync(`launchctl bootout gui/${process.getuid()}/${AGENT_LABEL}`, { 
 if (fs.existsSync(agentPlist)) { fs.rmSync(agentPlist); console.log("Removed desktop watcher LaunchAgent."); }
 try { cp.execSync("pkill -x ClaudeStatusBar", { stdio: "ignore" }); } catch {}
 
-if (!fs.existsSync(settingsPath)) { console.log("No settings.json; nothing to do."); process.exit(0); }
+// Removes our hooks from one settings file. Returns false when there is nothing to do.
+const removeFrom = (file) => {
+  if (!fs.existsSync(file)) return false;
+  let settings;
+  try { settings = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return false; }
+  for (const evt of Object.keys(settings.hooks || {})) {
+    settings.hooks[evt] = (settings.hooks[evt] || [])
+      .map((e) => ({ ...e, hooks: (e.hooks || []).filter((h) => !isOurs(h.command || "")) }))
+      .filter((e) => (e.hooks || []).length > 0);
+    if (settings.hooks[evt].length === 0) delete settings.hooks[evt];
+  }
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
+  return true;
+};
 
-const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
-for (const evt of Object.keys(settings.hooks || {})) {
-  settings.hooks[evt] = (settings.hooks[evt] || [])
-    .map((e) => ({ ...e, hooks: (e.hooks || []).filter((h) => !isOurs(h.command || "")) }))
-    .filter((e) => (e.hooks || []).length > 0);
-  if (settings.hooks[evt].length === 0) delete settings.hooks[evt];
-}
-fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+const codexHooksPath = path.join(home, ".codex", "hooks.json");
+if (removeFrom(codexHooksPath)) console.log("Removed status-bar hooks from", codexHooksPath);
+
+if (!removeFrom(settingsPath)) { console.log("No settings.json; nothing to do."); process.exit(0); }
 console.log("Removed status-bar hooks from", settingsPath);

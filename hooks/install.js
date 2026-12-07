@@ -2,6 +2,8 @@
 // Installs the status-bar hooks into ~/.claude/settings.json (merging, never
 // clobbering existing hooks) and copies update.js to ~/.claude/statusbar/.
 // Re-runnable: existing status-bar hooks are stripped before re-adding.
+// When Codex is installed (~/.codex exists), it also installs the hooks into
+// ~/.codex/hooks.json. Codex runs them only after you trust them with /hooks.
 
 const fs = require("fs");
 const os = require("os");
@@ -38,14 +40,6 @@ const cmd = (evt) =>
 const life = (evt) =>
   `PATH="/opt/homebrew/bin:/usr/local/bin\${PATH:+:$PATH}" node ${shellQuote(lifecycleDest)} ${evt}`;
 
-let settings = {};
-if (fs.existsSync(settingsPath)) {
-  settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
-  const bak = settingsPath + ".bak-statusbar";
-  if (!fs.existsSync(bak)) fs.copyFileSync(settingsPath, bak);
-}
-settings.hooks = settings.hooks || {};
-
 const stripOurs = (arr) =>
   (arr || [])
     .map((entry) => ({
@@ -54,27 +48,51 @@ const stripOurs = (arr) =>
     }))
     .filter((entry) => (entry.hooks || []).length > 0);
 
-const addUnmatched = (evt, command) => {
-  settings.hooks[evt] = stripOurs(settings.hooks[evt]);
-  settings.hooks[evt].push({ hooks: [{ type: "command", command }] });
-};
-const addMatched = (evt, command) => {
-  settings.hooks[evt] = stripOurs(settings.hooks[evt]);
-  settings.hooks[evt].push({ matcher: "*", hooks: [{ type: "command", command }] });
+// Merges our hooks into one settings file. `agent` is appended to each command ("" for Claude Code).
+// Returns false when the file exists but is not valid JSON; it is then left untouched.
+const installInto = (file, agent, withNotification) => {
+  let settings = {};
+  if (fs.existsSync(file)) {
+    try { settings = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) {
+      if (!agent) throw e;
+      return false;
+    }
+    const bak = file + ".bak-statusbar";
+    if (!fs.existsSync(bak)) fs.copyFileSync(file, bak);
+  }
+  settings.hooks = settings.hooks || {};
+  const suffix = agent ? " " + agent : "";
+  const add = (evt, command, matched) => {
+    settings.hooks[evt] = stripOurs(settings.hooks[evt]);
+    const entry = { hooks: [{ type: "command", command: command + suffix }] };
+    settings.hooks[evt].push(matched ? { matcher: "*", ...entry } : entry);
+  };
+  // Status hooks (drive the animation/label)
+  add("UserPromptSubmit", cmd("prompt"));
+  add("PreToolUse", cmd("pre"), true);
+  add("PostToolUse", cmd("post"), true);
+  if (withNotification) add("Notification", cmd("notify"));
+  else add("Interrupt", cmd("interrupt")); // Codex has no Notification event, but it has Interrupt
+  add("PermissionRequest", cmd("permreq"), true);
+  add("Stop", cmd("stop"));
+  // Lifecycle hooks (launch the app on open; the app quits itself when no longer needed)
+  add("SessionStart", life("start"));
+  add("SessionEnd", life("end"));
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + "\n");
+  return true;
 };
 
-// Status hooks (drive the animation/label)
-addUnmatched("UserPromptSubmit", cmd("prompt"));
-addMatched("PreToolUse", cmd("pre"));
-addMatched("PostToolUse", cmd("post"));
-addUnmatched("Notification", cmd("notify"));
-addMatched("PermissionRequest", cmd("permreq"));
-addUnmatched("Stop", cmd("stop"));
-// Lifecycle hooks (launch the app on open; the app quits itself when no longer needed)
-addUnmatched("SessionStart", life("start"));
-addUnmatched("SessionEnd", life("end"));
+installInto(settingsPath, "", true);
 
-fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+const codexDir = path.join(home, ".codex");
+const codexHooksPath = path.join(codexDir, "hooks.json");
+if (fs.existsSync(codexDir)) {
+  if (installInto(codexHooksPath, "codex", false)) {
+    console.log("Installed status-bar hooks into", codexHooksPath, "(run /hooks in Codex to trust them)");
+  } else {
+    console.log("Skipped", codexHooksPath, "(not valid JSON)");
+  }
+}
 console.log("Installed status-bar hooks into", settingsPath);
 console.log("Scripts:", updateDest, "and", lifecycleDest);
 console.log("Backup (first run only):", settingsPath + ".bak-statusbar");
