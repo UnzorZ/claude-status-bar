@@ -83,7 +83,7 @@ do {
     let held = d.playing
     run(5, "rest")
     let ok = held.hasSuffix("/asleep") && d.playing == held && d.isIdle
-    d.assign("sleep", to: ClawdDirector.unused)
+    for id in d.order { d.setActivities(id, d.activities(of: id).filter { $0 != "idle" }) }
     d.reset()
     run(d.sleepAfter + 10, "rest")
     let stays = d.playing == "rest"
@@ -103,12 +103,19 @@ if !missing.isEmpty || !unused.isEmpty { failures += 1 }
 
 // Every activity has an animation, also after the user empties one.
 let keys = Set(ClawdDirector.activities.map { $0.key })
-let unknown = Set(ClawdDirector.defaultAssignment.values).subtracting(keys)
+let unknown = Set(ClawdDirector.defaultAssignment.values.flatMap { $0 }).subtracting(keys)
 var covered = unknown.isEmpty && ClawdDirector.activities.allSatisfy { !probe.options(for: $0.key).isEmpty }
-probe.assign("Laptop", to: ClawdDirector.unused)
+probe.setActivities("Laptop", [])
 covered = covered && probe.options(for: "edit") == probe.options(for: "other")
 probe.resetAssignments()
 covered = covered && probe.options(for: "edit") == ["Laptop"]
-print(covered ? "ok  " : "FAIL", "every activity has an animation, with a fallback")
+// One animation can play for several activities.
+probe.toggle("Laptop", "idle")
+covered = covered && probe.activities(of: "Laptop") == ["edit", "idle"]
+    && probe.options(for: "edit") == ["Laptop"] && probe.ownOptions(for: "idle").contains("Laptop")
+probe.toggle("Laptop", "idle")
+covered = covered && probe.activities(of: "Laptop") == ["edit"]
+probe.resetAssignments()
+print(covered ? "ok  " : "FAIL", "every activity has an animation, with a fallback; an animation can have several activities")
 if !covered { failures += 1 }
 exit(failures == 0 ? 0 : 1)

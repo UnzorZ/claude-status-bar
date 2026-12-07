@@ -40,25 +40,24 @@ final class ClawdDirector {
         ("permission", "Awaiting permission"),
         ("idle", "Idle for a long time (asleep)"),
     ]
-    static let unused = "none"
-
-    // Animation -> the activity it plays for. The settings panel changes this; the changes are
-    // saved in UserDefaults. When an activity has several animations, one is picked at random.
-    static let defaultAssignment: [String: String] = [
-        "Laptop": "edit",
-        "Desktop": "command",
-        "peek": "read", "LookingAround": "read",
-        "CrabWalking": "search", "Walking": "search",
-        "Running": "web", "lap": "web",
-        "spin": "agent", "Hula": "agent",
-        "Stretching": "plan",
-        "Swaying": "other", "Excited": "other",
-        "Turning": "thinking", "Meditating": "thinking",
-        "Dizzy": "stuck",
-        "Snooze": "waiting", "melt": "waiting",
-        "sleep": "idle",
-        "Confetti": "done", "DancingHappy": "done", "JumpingHappy": "done", "dance": "done", "BreakDancing": "done",
-        "Waving": "permission",
+    // Animation -> the activities it plays for. The settings panel changes this; the changes are
+    // saved in UserDefaults. An animation can play for several activities, or for none. When an
+    // activity has several animations, one is picked at random.
+    static let defaultAssignment: [String: [String]] = [
+        "Laptop": ["edit"],
+        "Desktop": ["command"],
+        "peek": ["read"], "LookingAround": ["read"],
+        "CrabWalking": ["search"], "Walking": ["search"],
+        "Running": ["web"], "lap": ["web"],
+        "spin": ["agent"], "Hula": ["agent"],
+        "Stretching": ["plan"],
+        "Swaying": ["other", "thinking"], "Excited": ["other"],
+        "Turning": ["thinking"], "Meditating": ["thinking", "stuck"],
+        "Dizzy": ["stuck"],
+        "Snooze": ["waiting", "idle"], "melt": ["waiting"],
+        "sleep": ["idle", "waiting"],
+        "Confetti": ["done"], "DancingHappy": ["done"], "JumpingHappy": ["done"], "dance": ["done"], "BreakDancing": ["done"],
+        "Waving": ["permission"],
     ]
     static let assignmentKey = "clawdAssignments"
 
@@ -114,18 +113,33 @@ final class ClawdDirector {
             for a in list { anims[a.id] = a }
             order = list.map { $0.id }
         }
-        if let saved = UserDefaults.standard.dictionary(forKey: ClawdDirector.assignmentKey) as? [String: String] {
-            assignment.merge(saved) { _, new in new }
+        // Saved values are lists of activities. Version 0.4.5.2 and older saved one activity as a
+        // string ("none" = not used); read that format too.
+        for (id, value) in UserDefaults.standard.dictionary(forKey: ClawdDirector.assignmentKey) ?? [:] {
+            if let list = value as? [String] {
+                assignment[id] = list
+            } else if let one = value as? String {
+                assignment[id] = one == "none" ? [] : [one]
+            }
         }
     }
 
     func anim(_ id: String) -> ClawdAnim? { anims[id] }
     func name(_ id: String) -> String { ClawdDirector.names[id] ?? id }
 
-    func assign(_ id: String, to activity: String) {
-        assignment[id] = activity
-        let changed = assignment.filter { ClawdDirector.defaultAssignment[$0.key] != $0.value }
+    func activities(of id: String) -> [String] { assignment[id] ?? [] }
+
+    // Sets the activities of an animation, in the order of `activities`, and saves the changes.
+    func setActivities(_ id: String, _ list: [String]) {
+        assignment[id] = ClawdDirector.activities.map { $0.key }.filter { list.contains($0) }
+        let changed = assignment.filter { Set(ClawdDirector.defaultAssignment[$0.key] ?? []) != Set($0.value) }
         UserDefaults.standard.set(changed, forKey: ClawdDirector.assignmentKey)
+    }
+
+    func toggle(_ id: String, _ activity: String) {
+        var list = activities(of: id)
+        if let i = list.firstIndex(of: activity) { list.remove(at: i) } else { list.append(activity) }
+        setActivities(id, list)
     }
 
     func resetAssignments() {
@@ -135,12 +149,12 @@ final class ClawdDirector {
 
     // The animations of an activity. An activity with none uses those of "Other tools", and if
     // that is empty too, the walk cycle, so Clawd always has something to play.
-    func ownOptions(for act: String) -> [String] { order.filter { assignment[$0] == act } }
+    func ownOptions(for act: String) -> [String] { order.filter { activities(of: $0).contains(act) } }
 
     func options(for act: String) -> [String] {
         let own = ownOptions(for: act)
         if !own.isEmpty { return own }
-        let other = order.filter { assignment[$0] == "other" }
+        let other = ownOptions(for: "other")
         return other.isEmpty ? order.filter { $0 == "CrabWalking" } : other
     }
 
