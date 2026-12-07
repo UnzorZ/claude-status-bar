@@ -22,6 +22,8 @@ final class ClawdSettings: NSObject, NSWindowDelegate {
     private let preview = PixelView()
     private let previewLabel = NSTextField(labelWithString: "")
     private var popups: [String: NSPopUpButton] = [:]
+    private var thumbs: [(view: PixelView, anim: ClawdAnim)] = []
+    private var tick = 0
     private var timer: Timer?
     private var playing: ClawdAnim?
     private var sequence: [Int] = []
@@ -35,6 +37,12 @@ final class ClawdSettings: NSObject, NSWindowDelegate {
         if window == nil { build() }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+        if timer == nil {
+            // One timer for the panel. It runs only while the panel is open.
+            let t = Timer(timeInterval: 1 / director.fps, repeats: true) { [weak self] _ in self?.advance() }
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -54,7 +62,7 @@ final class ClawdSettings: NSObject, NSWindowDelegate {
         win.center()
         let content = win.contentView!
 
-        // Preview: plays the animation of the row whose play button was pressed.
+        // Preview: plays in, running and out of the row whose play button was pressed.
         let box = NSView(frame: NSRect(x: pad, y: height - pad - previewH, width: width - pad * 2, height: previewH))
         box.wantsLayer = true
         box.layer?.backgroundColor = NSColor(white: 0.11, alpha: 1).cgColor
@@ -74,7 +82,8 @@ final class ClawdSettings: NSObject, NSWindowDelegate {
             let y = rows.bounds.height - CGFloat(i + 1) * rowH
             let thumb = PixelView(frame: NSRect(x: 4, y: y + 4, width: 40, height: rowH - 8))
             thumb.pointSize = NSSize(width: Double(a.w) * a.ptPerPx, height: Double(a.h) * a.ptPerPx)
-            thumb.image = director.source(a, a.run[a.run.count / 2], template: false)
+            thumb.image = director.source(a, a.run[0], template: false)
+            thumbs.append((thumb, a))
             rows.addSubview(thumb)
 
             let name = NSTextField(labelWithString: director.name(id))
@@ -156,18 +165,17 @@ final class ClawdSettings: NSObject, NSWindowDelegate {
         index = 0
         preview.pointSize = NSSize(width: Double(a.w) * a.ptPerPx, height: Double(a.h) * a.ptPerPx)
         previewLabel.stringValue = "\(director.name(id))  ·  in \(a.in.count)  ·  running \(a.run.count)  ·  out \(a.out.count)"
-        timer?.invalidate()
-        let t = Timer(timeInterval: 1 / director.fps, repeats: true) { [weak self] _ in self?.advance() }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
-        advance()
     }
 
     private func advance() {
-        guard let a = playing, index < sequence.count else {
-            timer?.invalidate(); timer = nil
-            return
+        // Each row shows the `running` loop of its animation.
+        tick += 1
+        for t in thumbs {
+            let img = director.source(t.anim, t.anim.run[tick % t.anim.run.count], template: false)
+            if t.view.image !== img { t.view.image = img }
         }
+        // The large preview stops on the standing pose at the end of `out`.
+        guard let a = playing, index < sequence.count else { return }
         preview.image = director.source(a, sequence[index], template: false)
         index += 1
     }
