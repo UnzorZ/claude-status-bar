@@ -598,8 +598,9 @@ final class StatusController: NSObject, NSMenuDelegate {
     // MARK: update check
 
     var currentVersion: String { (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0" }
-    let releaseAPIURL = "https://api.github.com/repos/m1ckc3s/claude-status-bar/releases/latest"
-    let releasePageURL = "https://github.com/m1ckc3s/claude-status-bar/releases/latest"
+    // This fork checks its own releases. An update from the original project would replace the fork.
+    let releaseAPIURL = "https://api.github.com/repos/UnzorZ/claude-status-bar/releases/latest"
+    let releasePageURL = "https://github.com/UnzorZ/claude-status-bar/releases/latest"
     // Homebrew: the cask lags a GitHub release by up to ~a day (autobump), so brew-managed
     // installs gate "update available" on the CASK version, so the copy command always works
     // when offered. Public JSON, nothing sent anywhere (same privacy story as the GitHub check).
@@ -608,10 +609,8 @@ final class StatusController: NSObject, NSMenuDelegate {
     // The trailing `open` matters: brew only copies the app, and the first launch of the new copy
     // is what installs hooks and removes the old-named bundle (0.4.0 rename transition).
     let brewInstallCommand = "brew install --cask claude-status-bar && open -a \"Claude Status Bar\""
-    var brewManaged: Bool {
-        FileManager.default.fileExists(atPath: "/opt/homebrew/Caskroom/claude-status-bar")
-            || FileManager.default.fileExists(atPath: "/usr/local/Caskroom/claude-status-bar")
-    }
+    // The Homebrew cask installs the original app, not this fork, so the fork never offers brew.
+    var brewManaged: Bool { false }
 
     // Once/day: cache GitHub's latest release tag in UserDefaults. Nothing sent to us.
     func checkForUpdate() {
@@ -805,9 +804,6 @@ final class StatusController: NSObject, NSMenuDelegate {
                 let up = NSMenuItem(title: "Update to \(latest)", action: #selector(openLatestRelease), keyEquivalent: "")
                 up.target = self
                 menu.addItem(up)
-                let sw = NSMenuItem(title: "Switch to Homebrew", action: nil, keyEquivalent: "")
-                sw.view = CopyRowView(title: "Switch to Homebrew", command: brewInstallCommand, width: width)
-                menu.addItem(sw)
             }
         }
         let q = NSMenuItem(title: "Quit", action: #selector(quit), keyEquivalent: "q")

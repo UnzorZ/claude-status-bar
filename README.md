@@ -41,9 +41,18 @@ The **Clawd™** animation style of the original app shows one walk cycle. In th
 
 The other animation styles (Spark, Unicode, Orbit) do not change.
 
-### Build this fork
+### Install this fork
 
-Homebrew and the DMG install the original app, not this fork. To use the fork, build it from the source code:
+Homebrew and the DMG of the original project install the original app, not this fork.
+
+1. Download `ClaudeStatusBar-clawd-<version>-arm64.zip` from the [Releases](https://github.com/UnzorZ/claude-status-bar/releases) of this fork.
+2. Quit Claude Status Bar if it is open.
+3. Unzip the file and move **Claude Status Bar** to Applications.
+4. Open it one time. If macOS blocks the app, run `xattr -dr com.apple.quarantine "/Applications/Claude Status Bar.app"` and open it again.
+
+The release is for Apple Silicon only. It is not signed with a Developer ID and it is not notarized by Apple.
+
+### Build this fork
 
 ```bash
 NATIVE_ONLY=1 ./build.sh    # builds build/Claude Status Bar.app for the architecture of this Mac

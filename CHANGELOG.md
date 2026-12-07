@@ -3,6 +3,22 @@
 All notable changes to Claude Status Bar are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.5.1] - 2026-12-07
+
+First release of the fork [UnzorZ/claude-status-bar](https://github.com/UnzorZ/claude-status-bar). It is based on version 0.4.5 of the original project. The fourth number is the release number of the fork.
+
+### Added
+- **25 Clawd animations.** The Clawd™ style plays a different animation for each activity: editing files, running commands, reading, searching, web, subagents, planning, thinking, and more.
+- **Three phases for each animation.** `in` plays when an activity starts, `running` plays in a loop while it continues, and `out` plays before it changes.
+- **A celebration at the end of a turn**, and Clawd waving with the yellow dot for a permission request.
+- **The Clawd Animations panel** (Animation > Clawd Animations…) to change the activity of each animation.
+- **Codex support.** The app installs its hooks in `~/.codex/hooks.json` and shows Codex sessions with the tag CDX.
+
+### Changed
+- The default animation style is Clawd™.
+- Tall animations use the full height of the menu bar.
+- The update check reads the releases of the fork. The fork does not offer Homebrew, because the cask installs the original app.
+
 ## [0.4.5] - 2026-09-18
 
 ### Added
