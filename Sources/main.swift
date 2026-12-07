@@ -314,11 +314,17 @@ final class CopyRowView: NSView {
 
 final class StatusController: NSObject, NSMenuDelegate {
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    let stateDir = (NSHomeDirectory() as NSString).appendingPathComponent(".claude/statusbar/state.d")
+    // CLAUDE_STATUSBAR_STATE_DIR points the app at another folder of session files, to test or
+    // measure it with scripted sessions instead of the real ones.
+    let stateDir = ProcessInfo.processInfo.environment["CLAUDE_STATUSBAR_STATE_DIR"]
+        ?? (NSHomeDirectory() as NSString).appendingPathComponent(".claude/statusbar/state.d")
     let claudeDesktopBundleID = "com.anthropic.claudefordesktop"
 
     var pollTimer: Timer?
     var animTimer: Timer?
+    let clawd = ClawdDirector()
+    lazy var clawdSettings = ClawdSettings(director: clawd)
+    var clawdDot = false   // draw the permission dot next to Clawd
     var frameIdx = 0
     var markOutro = false
 
@@ -333,6 +339,7 @@ final class StatusController: NSObject, NSMenuDelegate {
 
     struct Session {
         var id: String, state: String, label: String, project: String, transcript: String
+        var tool: String        // name of the tool in use (or the last one used); "" before the first tool
         var cwd: String         // session working directory; "" on pre-upgrade files
         var entrypoint: String  // CLAUDE_CODE_ENTRYPOINT: "cli", "claude-desktop", …
         var termProgram: String // TERM_PROGRAM for CLI sessions: "Apple_Terminal", "iTerm.app", …
@@ -348,6 +355,7 @@ final class StatusController: NSObject, NSMenuDelegate {
             self.id = id
             self.state = o["state"] as? String ?? "idle"
             self.label = o["label"] as? String ?? ""
+            self.tool = o["tool"] as? String ?? ""
             self.project = o["project"] as? String ?? ""
             self.transcript = o["transcript"] as? String ?? ""
             self.cwd = o["cwd"] as? String ?? ""
@@ -381,7 +389,7 @@ final class StatusController: NSObject, NSMenuDelegate {
     let spriteFPS: Double = 9 // tune: 8 frames per loop -> ~0.9s/cycle
 
     enum AnimStyle: String { case web, code, crab, mark }
-    var animStyle: AnimStyle = .web
+    var animStyle: AnimStyle = .crab
     var showTimer = false
     var iconSystem = false // false = brand Orange; true = adaptive black/white (template image)
     var showLabel = true
@@ -477,7 +485,7 @@ final class StatusController: NSObject, NSMenuDelegate {
         switch animStyle {
         case .web: return spriteFPS
         case .code: return Double(codeGlyphs.count * codeSub) / codeCycle
-        case .crab: return crabFPS
+        case .crab: return clawd.isAvailable ? clawd.fps : crabFPS
         case .mark: return markFPS
         }
     }
@@ -744,6 +752,12 @@ final class StatusController: NSObject, NSMenuDelegate {
             it.target = self
             it.representedObject = style.rawValue
             it.state = animStyle == style ? .on : .off
+            animSub.addItem(it)
+        }
+        if clawd.isAvailable {
+            animSub.addItem(.separator())
+            let it = NSMenuItem(title: "Clawd Animations…", action: #selector(openClawdSettings), keyEquivalent: "")
+            it.target = self
             animSub.addItem(it)
         }
         animParent.submenu = animSub
@@ -1075,6 +1089,8 @@ final class StatusController: NSObject, NSMenuDelegate {
         UserDefaults.standard.set(soundThreshold, forKey: "soundThreshold")
     }
 
+    @objc func openClawdSettings() { clawdSettings.show() }
+
     @objc func chooseStyle(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let st = AnimStyle(rawValue: raw) else { return }
         animStyle = st
@@ -1084,6 +1100,7 @@ final class StatusController: NSObject, NSMenuDelegate {
         animTimer?.invalidate(); animTimer = nil // recreate at the new style's fps
         markOutro = false
         frameIdx = 0
+        clawd.reset()
         evaluate()
     }
 
@@ -1244,6 +1261,7 @@ final class StatusController: NSObject, NSMenuDelegate {
             return pa == pb ? a.ts < b.ts : pa < pb
         }
         statusItem.button?.toolTip = lead.map(sessionMenuLine)  // names repo + surface + state on hover
+        if usesClawd { clawd.setTarget(clawdTarget(for: lead, now: now), now: now) }
 
         guard let lead = lead else { renderResting(); return }
         switch lead.eff {
@@ -1257,6 +1275,48 @@ final class StatusController: NSObject, NSMenuDelegate {
     }
 
     func renderResting() { render(label: "", color: iconColor, animate: false, startedAt: 0) }
+
+    // The Clawd style plays an animation that matches the activity of the lead session.
+    var usesClawd: Bool { animStyle == .crab && clawd.isAvailable }
+
+    // A tool that runs for a long time and a long think get their own animations.
+    func clawdTarget(for lead: Session?, now: Double) -> String {
+        guard let s = lead else { return "rest" }
+        switch s.eff {
+        case "permission": return "permission"
+        case "thinking": return now - s.ts > 30 ? "stuck" : "thinking"
+        case "tool": return now - s.ts > 45 ? "waiting" : ClawdDirector.activity(forTool: s.tool)
+        default: return s.state == "done" ? "done" : "rest"
+        }
+    }
+
+    // The menu bar is taller on a display with a notch (33 pt) than on other displays (24 pt), and
+    // NSStatusBar.thickness (22 pt) does not show that. Use the real height of the item's window.
+    var barHeight: CGFloat {
+        max(NSStatusBar.system.thickness, statusItem.button?.window?.frame.height ?? 0)
+    }
+
+    func clawdImage() -> NSImage? {
+        clawd.image(color: activeColor, barHeight: barHeight, dot: clawdDot ? amber : nil) { self.flattened($0) }
+    }
+
+    // Clawd finishes the `out` of its animation (or the celebration) before it rests, so the timer
+    // runs until the director is idle instead of stopping with the session.
+    func renderClawd(dot: Bool) {
+        guard let button = statusItem.button else { return }
+        clawdDot = dot
+        markOutro = false
+        if clawd.isIdle {
+            animTimer?.invalidate(); animTimer = nil
+            button.image = clawdImage()
+        } else if animTimer == nil {
+            let t = Timer(timeInterval: 1.0 / fps, repeats: true) { [weak self] _ in self?.animStep() }
+            RunLoop.main.add(t, forMode: .common)
+            animTimer = t
+        }
+        applyTitle()
+        if button.image == nil { button.image = clawdImage() }
+    }
 
     // Per-session effective state with two recovery nets: an absolute age cap, plus the transcript
     // "interrupted by user" marker (Esc / denied permission fire no hook, freezing the file). "done"
@@ -1369,6 +1429,7 @@ final class StatusController: NSObject, NSMenuDelegate {
         activeBase = label
         activeColor = color
         self.startedAt = startedAt
+        if usesClawd { renderClawd(dot: dot); return }
 
         if animate {
             markOutro = false
@@ -1397,6 +1458,16 @@ final class StatusController: NSObject, NSMenuDelegate {
     }
 
     func animStep() {
+        if usesClawd {
+            clawd.step()
+            // Many frames are held for two or more ticks. Assigning the image re-sends the status
+            // item bitmap to the menu bar, so skip the assignment when the frame did not change.
+            let img = clawdImage()
+            if statusItem.button?.image !== img { statusItem.button?.image = img }
+            if clawd.isIdle { animTimer?.invalidate(); animTimer = nil }
+            applyTitle() // refresh the elapsed clock
+            return
+        }
         frameIdx += (animStyle == .mark ? markAdvance : 1)
         if markOutro {
             if frameIdx >= markSequence.count - 1 {
@@ -1649,4 +1720,8 @@ final class StatusController: NSObject, NSMenuDelegate {
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let controller = StatusController()
+// `open -a "Claude Status Bar" --args --clawd-settings` opens the animations panel at launch.
+if CommandLine.arguments.contains("--clawd-settings") {
+    DispatchQueue.main.async { controller.openClawdSettings() }
+}
 app.run()
