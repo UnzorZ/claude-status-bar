@@ -3,6 +3,16 @@
 All notable changes to Claude Status Bar are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.5.3] - 2026-12-07
+
+### Added
+- **One animation can play for more than one activity.** For example, Snooze plays for a tool that runs for a long time and also when Clawd sleeps.
+
+### Changed
+- **New Clawd Animations panel.** The activities are on the left, and a grid shows all the animations. Click an animation to turn it on or off for the selected activity. Point at an animation to see its three phases in the preview.
+- Swaying also plays for thinking, Meditating also plays for long thinking, and Snooze and Sleeping play for a long tool and for sleep.
+- Settings from version 0.4.5.2 stay valid.
+
 ## [0.4.5.2] - 2026-12-07
 
 ### Added
