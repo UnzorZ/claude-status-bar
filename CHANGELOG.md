@@ -3,6 +3,15 @@
 All notable changes to Claude Status Bar are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **A reminder for Codex.** While the Codex hooks are installed but not trusted, the menu shows "To show Codex sessions, type /hooks in Codex". The reminder goes away when the first Codex session arrives.
+
+### Changed
+- The app adds its hooks to Codex each time it starts, if Codex is present without them. Before, it did this only after a version change.
+- The install steps tell you to trust the hooks in Codex.
+
 ## [0.4.5.3] - 2026-12-07
 
 ### Added

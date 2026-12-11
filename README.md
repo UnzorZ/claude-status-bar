@@ -39,7 +39,7 @@ The **Clawd™** animation style of the original app shows one walk cycle. In th
 - **A settings panel.** Select **Animation > Clawd Animations…** in the menu. The activities are on the left. Select an activity, then click the animations that it can play. One animation can play for more than one activity. Point at an animation to see it in the preview.
 - **The full height of the menu bar.** A tall animation uses the full height of the menu bar. If it is taller than the menu bar, the app draws it smaller.
 - **New defaults.** The default style is Clawd™ and the default color is Orange.
-- **Codex support.** The app also shows Codex sessions. Codex hooks have the same events and fields as Claude Code hooks. If the folder `~/.codex` exists, the app adds its hooks to `~/.codex/hooks.json` on the first launch. Codex runs new hooks only after you trust them: type `/hooks` in Codex one time and trust the status bar hooks. A Codex session shows the tag **CDX** in the menu.
+- **Codex support.** The app also shows Codex sessions. Codex hooks have the same events and fields as Claude Code hooks. If the folder `~/.codex` exists when the app starts, the app adds its hooks to `~/.codex/hooks.json`. Codex runs new hooks only after you trust them: type `/hooks` in Codex one time and trust the status bar hooks. The app cannot do this step for you. A Codex session shows the tag **CDX** in the menu.
 
 The other animation styles (Spark, Unicode, Orbit) do not change.
 
@@ -51,6 +51,9 @@ Homebrew and the DMG of the original project install the original app, not this 
 2. Quit Claude Status Bar if it is open.
 3. Unzip the file and move **Claude Status Bar** to Applications.
 4. Open it one time. If macOS blocks the app, run `xattr -dr com.apple.quarantine "/Applications/Claude Status Bar.app"` and open it again.
+5. **Only if you use Codex:** start Codex, type `/hooks`, and trust the status bar hooks. Codex does not run new hooks until you trust them, so the app cannot show Codex sessions before this step. The menu of the app shows a reminder until the first Codex session arrives.
+
+The app closes after some seconds when no Claude Code or Codex session is open. This is correct. It opens again when a session starts.
 
 The release is for Apple Silicon only. It is not signed with a Developer ID and it is not notarized by Apple.
 

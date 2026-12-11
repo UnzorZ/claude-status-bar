@@ -541,10 +541,11 @@ final class StatusController: NSObject, NSMenuDelegate {
 
     // Re-runs on first install AND on every version change, so upgrades pick up hook
     // changes and retire old artifacts.
+    // Also re-runs when Codex is present without our hooks (Codex installed after this app).
     func ensureHooksInstalled() {
         let d = UserDefaults.standard
         let current = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
-        guard d.string(forKey: "installedVersion") != current,
+        guard d.string(forKey: "installedVersion") != current || codexHooksMissing,
               let installer = Bundle.main.path(forResource: "install", ofType: "js") else { return }
         DispatchQueue.global().async {
             guard let node = Self.locateNode() else {
@@ -561,6 +562,20 @@ final class StatusController: NSObject, NSMenuDelegate {
     }
 
     // `/bin/zsh -lc node` saw only the login PATH, missing nvm/fnm set in .zshrc.
+    // MARK: Codex
+
+    // Codex runs hooks from ~/.codex/hooks.json, but only after the user trusts them with /hooks.
+    let codexDir = (NSHomeDirectory() as NSString).appendingPathComponent(".codex")
+    var codexHooksInstalled: Bool {
+        let file = (codexDir as NSString).appendingPathComponent("hooks.json")
+        guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return false }
+        return text.contains("/.claude/statusbar/")
+    }
+    var codexHooksMissing: Bool { FileManager.default.fileExists(atPath: codexDir) && !codexHooksInstalled }
+    // The hooks are installed but no Codex session reported yet: the user must still trust them.
+    // The first Codex session sets "codexSeen", and the reminder in the menu goes away.
+    var codexNeedsTrust: Bool { !UserDefaults.standard.bool(forKey: "codexSeen") && codexHooksInstalled }
+
     static func locateNode() -> String? {
         let fm = FileManager.default
         let home = NSHomeDirectory()
@@ -729,6 +744,16 @@ final class StatusController: NSObject, NSMenuDelegate {
             let open = NSMenuItem(title: "Open Claude", action: #selector(openClaude), keyEquivalent: "")
             open.target = self
             menu.addItem(open)
+            menu.addItem(.separator())
+        }
+
+        if codexNeedsTrust {
+            // A click copies "/hooks", the Codex command that opens the hook review.
+            menu.addItem(header("Codex"))
+            let title = "To show Codex sessions, type /hooks in Codex"
+            let it = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            it.view = CopyRowView(title: title, command: "/hooks", width: max(CGFloat(uiConfig()["boxWidth"] ?? 300), 330))
+            menu.addItem(it)
             menu.addItem(.separator())
         }
 
@@ -1136,6 +1161,9 @@ final class StatusController: NSObject, NSMenuDelegate {
                   let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
             let id = (f as NSString).deletingPathExtension
             var s = Session(json: o, id: id)
+            if s.entrypoint == "codex", !UserDefaults.standard.bool(forKey: "codexSeen") {
+                UserDefaults.standard.set(true, forKey: "codexSeen")
+            }
             // A hook event means activity in that cwd, which may have JUST become a repo (git init /
             // first branch mid-session) — a cached "" (non-git) would otherwise stick until app restart.
             if gitHeadCache[s.cwd] == "" { gitHeadCache[s.cwd] = nil }
