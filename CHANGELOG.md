@@ -3,7 +3,7 @@
 All notable changes to Claude Status Bar are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.5.4] - 2026-12-07
 
 ### Added
 - **A reminder for Codex.** While the Codex hooks are installed but not trusted, the menu shows "To show Codex sessions, type /hooks in Codex". The reminder goes away when the first Codex session arrives.
